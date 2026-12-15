@@ -183,3 +183,7 @@ struck-through).
 ## License
 
 [MIT](LICENSE).
+
+---
+
+Made by [Alex Zeynalov](https://nomadic.al/). More about this project: [nomadic.al/projects/repo-atlas](https://nomadic.al/projects/repo-atlas/).
