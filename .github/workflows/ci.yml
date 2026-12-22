@@ -23,7 +23,7 @@ jobs:
       - name: Lint + format check (oxlint + oxfmt)
         run: npm --prefix viz run lint && npm --prefix viz run format:check
       - name: Unit tests (guard + buildGraph + schema)
-        run: node --test scripts/*.test.mjs golden-path/test/*.test.mjs && npm --prefix viz test
+        run: node --test cli/*.test.mjs scripts/*.test.mjs golden-path/test/*.test.mjs && npm --prefix viz test
       - name: Server smoke (install + syntax)
         # server/ only ever runs inside the container image, which is the FIRST place a broken
         # server.mjs would otherwise surface — catch it here instead.

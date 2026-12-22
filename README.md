@@ -30,6 +30,21 @@ are configuration.*
 - **Shareable URLs and embeddable slices** — the whole view lives in the URL, so any filtered slice
   can be framed in a wiki page.
 
+## Try it on your org
+
+```bash
+npx repo-atlas --org your-org
+```
+
+This clones the 50 most recently pushed repos to a temporary folder, runs the pipeline over them and
+opens the map. There is nothing to fork, configure or tag first. Node 22 and `git` are required, and
+private repos need a `gh auth login`. The clones are deleted afterwards and nothing is uploaded.
+
+It is a rough map: component types and groups are guessed from file names, dependencies and
+`CODEOWNERS`, except where a repo already has the topics described below. Dependencies between repos
+come from `package.json`, `go.mod` and `pyproject.toml`. `--limit` maps more repos, and `--out <folder>`
+saves the map as a static site. For a map you can correct and keep, follow the quick start.
+
 ## Quick start
 
 ```bash
@@ -86,9 +101,10 @@ The ones worth setting first:
 
 | Path | What it is |
 | --- | --- |
+| `cli/` | The one-command trial: clones an org, guesses the curation and runs `scripts/` over it |
 | `scripts/` | The data pipeline (gather → parse → assemble) that produces the JSON below |
 | `scripts/repos.mjs` | Repo discovery — auto-discovered from local clones; org membership read from each clone's own `remote.origin.url`; Java backends (no `package.json`) discovered separately for `backend-scan.mjs` |
-| `scripts/_paths.mjs` | Portable paths (override the checkout dir with `ATLAS_REPOS_DIR`) |
+| `scripts/_paths.mjs` | Portable paths (override the checkout dir with `ATLAS_REPOS_DIR`, the data dir with `ATLAS_DATA_DIR`) |
 | `github-meta.json` | Component Inventory built **live from GitHub** — descriptions + `type-`/`status-`/`owner-`/`app-` topics. Written by `scripts/github-inventory.mjs` |
 | `inventory-extra.json` | What can't live on a repo: dates, comments, display-name overrides, and components with **no repo** (third-party services) |
 | `repo-extra.json` | Curated per-repo knowledge: hosts/APIs, non-npm SaaS, FE→BE notes, cloud name maps |
