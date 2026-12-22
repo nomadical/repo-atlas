@@ -16,10 +16,25 @@ const ROUTE_NOTES = { reverse: ' · against the arrows', mixed: ' · arrows poin
 
 const counted = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`
 
-function routeNote({ onMap, path }) {
+function routeNote({ onMap, path, needsDev }) {
   if (!onMap) return 'not on the map with these filters'
+  if (needsDev) return 'connected only through dev dependencies'
   if (!path) return 'not connected on this map'
   return counted(path.edges.length, 'hop') + (ROUTE_NOTES[path.kind] ?? '')
+}
+
+function DevDepsToggle({ tracing: { hasDevLinks, includeDev, setIncludeDev } }) {
+  if (!hasDevLinks) return null
+  return (
+    <button
+      className={'btn ghost' + (includeDev ? ' on' : '')}
+      aria-pressed={includeDev}
+      onClick={() => setIncludeDev(!includeDev)}
+      title="Also follow dependencies used only for development, such as build and test tools"
+    >
+      Dev deps
+    </button>
+  )
 }
 
 // Floats over the canvas for the selected card, or for a route.
@@ -44,6 +59,7 @@ export default function TraceBar({ tracing, selId, titleOf }) {
           Route <b>{titleOf(route.from)}</b> → <b>{titleOf(route.to)}</b>
         </span>
         <span className="trace-note">{routeNote(routeResult)}</span>
+        <DevDepsToggle tracing={tracing} />
         <button className="btn ghost" onClick={() => setRoute(null)} title="Clear the route">
           Clear
         </button>
@@ -72,6 +88,7 @@ export default function TraceBar({ tracing, selId, titleOf }) {
           {counted(traced.ln.size - 1, 'component')}
         </span>
       ) : null}
+      {trace ? <DevDepsToggle tracing={tracing} /> : null}
       <button
         className="btn ghost"
         onClick={() => setRouteFrom(selId)}

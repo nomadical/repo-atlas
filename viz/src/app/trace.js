@@ -4,6 +4,8 @@ import { KAFKA_BUS_ID } from '../graph.js'
 
 export const TRACE_DIRECTIONS = ['down', 'up']
 
+export const isDevOnly = (edge) => Boolean(edge.data?.devOnly)
+
 const TOPIC_SEPARATOR = '\n'
 const ANY_TOPIC = '*'
 const topicNodeId = (topic) => KAFKA_BUS_ID + TOPIC_SEPARATOR + topic

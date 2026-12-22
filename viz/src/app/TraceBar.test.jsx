@@ -11,6 +11,9 @@ const tracingWith = (overrides) => ({
   routeResult: null,
   routeFrom: null,
   setRouteFrom: vi.fn(),
+  hasDevLinks: false,
+  includeDev: false,
+  setIncludeDev: vi.fn(),
   ...overrides,
 })
 const barFor = (overrides, selId = 'shop') => {
@@ -46,5 +49,15 @@ it('describes the route, or says why there is none', () => {
     '2 hops · against the arrows',
   )
   expect(noteFor({ onMap: true, path: null })).toBe('not connected on this map')
+  expect(noteFor({ onMap: true, path: null, needsDev: true })).toBe('connected only through dev dependencies')
   expect(noteFor({ onMap: false, path: null })).toBe('not on the map with these filters')
+})
+
+it('offers dev dependencies only where a trace could follow some', () => {
+  const traced = { ln: new Set(['shop']) }
+  expect(barFor({ trace: 'up', traced }).button('Dev deps')).toBeUndefined()
+  expect(barFor({ hasDevLinks: true }).button('Dev deps')).toBeUndefined()
+  const { tracing, button } = barFor({ trace: 'up', traced, hasDevLinks: true })
+  act(() => button('Dev deps').click())
+  expect(tracing.setIncludeDev).toHaveBeenCalledWith(true)
 })

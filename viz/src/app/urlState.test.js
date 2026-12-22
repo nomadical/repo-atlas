@@ -16,6 +16,7 @@ const viewState = (overrides) => ({
   sel: null,
   trace: null,
   route: null,
+  includeDev: false,
   defaults,
   ...overrides,
 })
@@ -31,6 +32,14 @@ it('restores a trace and a route from a shared link', () => {
 
 it('leaves a trace out of the link when no card is selected', () => {
   expect(serializeViewParams(viewState({ trace: 'down' })).toString()).toBe('')
+})
+
+it('keeps the dev dependencies choice only alongside a trace or route', () => {
+  const route = { from: 'a', to: 'b' }
+  const withRoute = serializeViewParams(viewState({ route, includeDev: true })).toString()
+  expect(parse(withRoute)).toMatchObject({ route, includeDev: true })
+  expect(serializeViewParams(viewState({ includeDev: true })).toString()).toBe('')
+  expect(parse('route=a~b').includeDev).toBe(false)
 })
 
 it('ignores a broken trace or route', () => {
