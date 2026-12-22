@@ -484,6 +484,50 @@ describe('buildGraph', () => {
     expect(regions.length).toBeGreaterThan(0)
   })
 
+  const boxesOf = (graph) =>
+    graph.nodes
+      .filter((n) => n.type === 'region')
+      .map((n) => ({ label: n.data.label, ...n.position, w: n.data.w, h: n.data.h }))
+  const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+  const overlapsOf = (graph) => {
+    const boxes = boxesOf(graph)
+    return boxes.flatMap((a, i) =>
+      boxes
+        .slice(i + 1)
+        .filter((b) => overlap(a, b))
+        .map((b) => `${a.label} × ${b.label}`),
+    )
+  }
+
+  it('keeps every group outline apart, whichever team is shown', () => {
+    for (const labels of [ALL_CLUSTERS, ...ALL_CLUSTERS.map((label) => [label])]) {
+      const graph = buildGraph(data, { mode: 'dev', layers: ALL_LAYERS_ON, facets: groups(...labels) })
+      expect(overlapsOf(graph), labels.join(', ')).toEqual([])
+    }
+  })
+
+  it('wraps many services into a band below the lanes, however tall those are', () => {
+    const range = (count, toItem) => Array.from({ length: count }, (_, i) => toItem(i))
+    const backends = range(30, (i) => ({ id: `api-${i}`, label: `api-${i}`, kind: 'backend' }))
+    const centreRepos = range(20, (i) => ({
+      folder: `lib-${i}`,
+      kind: 'library',
+      inventory: { name: `lib-${i}`, cluster: FALLBACK },
+      internalDeps: [],
+    }))
+    const fixture = {
+      config,
+      repos: withHub([laneApp([]), ...centreRepos]),
+      inventory: [],
+      backendTopology: { backends, feBe: { 'lane-app': backends.map((backend) => backend.id) } },
+    }
+    const graph = buildGraph(fixture, { mode: 'dev', layers: { deploy: false } })
+    const cards = graph.nodes.filter((n) => n.data.kind === 'backend')
+    expect(cards).toHaveLength(30)
+    expect(new Set(cards.map((n) => n.position.x)).size).toBeLessThanOrEqual(8)
+    expect(overlapsOf(graph)).toEqual([])
+  })
+
   it('uses serviceId as the node id (folder stays a resolvable alias) when serviceId !== folder', () => {
     const fixture = {
       repos: [
