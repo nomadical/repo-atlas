@@ -632,7 +632,7 @@ export default function App() {
   }, [hoverId, searchMatches, blockFocus, selId])
 
   const tracing = useTrace(graph, selId)
-  const { trace, route, routeFrom, setRouteFrom, pickRouteEnd } = tracing
+  const { trace, route, includeDev, routeFrom, setRouteFrom, pickRouteEnd } = tracing
   const { lit: tracedLit, clear: clearTrace, restore: restoreTrace } = tracing
   // A trace or route outlasts hovering, so it can be followed with the mouse. A search still wins.
   const lit = useMemo(() => {
@@ -696,6 +696,7 @@ export default function App() {
         sel,
         trace,
         route,
+        includeDev,
         defaults: { dark: cfgDark, mode: cfgMode, view: cfgView },
       }),
     [
@@ -714,6 +715,7 @@ export default function App() {
       groupBy,
       trace,
       route,
+      includeDev,
     ],
   )
   useEffect(() => {

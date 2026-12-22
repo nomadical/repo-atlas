@@ -631,7 +631,7 @@ function dependencyEdge({ sourceId, targetId, dep, isUi, behind, latestUi }) {
     target: targetId,
     label: behind ? `${dep.version} ⚠` : dep.version,
     animated: isUi,
-    data: { drift: !!behind, scdLatest: latestUi },
+    data: { drift: !!behind, scdLatest: latestUi, ...(dep.dev && { devOnly: true }) },
     style: {
       stroke: behind ? '#e53935' : '#7c4dff',
       strokeWidth: isUi ? 2 : 1,

@@ -72,6 +72,8 @@ export function traceFromParams(params) {
   return TRACE_DIRECTIONS.includes(direction) ? direction : null
 }
 
+export const devDepsFromParams = (params) => readFlag(params, 'devdeps', false)
+
 const ROUTE_SEPARATOR = '~'
 export function routeFromParams(params) {
   const [from, to] = (params.get('route') || '').split(ROUTE_SEPARATOR)
@@ -101,7 +103,7 @@ const joinSet = (set) => [...set].join(',')
 export function serializeViewParams(state) {
   const { layers, facets, hiddenEdges, groupParam, dark, viewMode, view, groupBy, clientId, sel, defaults } =
     state
-  const { trace, route } = state
+  const { trace, route, includeDev } = state
   const params = new URLSearchParams()
   for (const layer of LAYERS) {
     if (layers[layer.key] !== layer.default) params.set(layer.param, layers[layer.key] ? '1' : '0')
@@ -120,6 +122,7 @@ export function serializeViewParams(state) {
   if (selection) params.set('sel', selection)
   if (selection && trace) params.set('reach', trace)
   if (route) params.set('route', route.from + ROUTE_SEPARATOR + route.to)
+  if (includeDev && (route || params.has('reach'))) params.set('devdeps', '1')
   // stay in kiosk mode across in-iframe reloads
   if (EMBED) params.set('embed', '1')
   return params
@@ -141,6 +144,7 @@ export function parseViewParams(query, { clusterDefs, defaults }) {
     selId: params.get('sel'),
     trace: traceFromParams(params),
     route: routeFromParams(params),
+    includeDev: devDepsFromParams(params),
   }
 }
 

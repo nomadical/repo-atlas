@@ -65,6 +65,11 @@
   background: var(--chip);
   color: var(--ink);
 }
+.trace-bar .btn.on {
+  border-color: var(--brand-solid);
+  background: var(--brand-solid);
+  color: #fff;
+}
 @media (max-width: 640px) {
   .trace-bar {
     flex-wrap: wrap;
