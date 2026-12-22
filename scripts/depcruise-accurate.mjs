@@ -7,6 +7,7 @@ import os from 'node:os'
 
 import { ROOT, AUDIT } from './_paths.mjs'
 import { repos } from './repos.mjs'
+import { appFolder } from './lib/workspaces.mjs'
 
 const MAX_OUTPUT_BYTES = 1024 * 1024 * 256
 const REPO_COLUMN_WIDTH = 26
@@ -78,7 +79,7 @@ function crossFolderGraph(modules) {
 }
 
 function analyzeRepo(repo) {
-  const cruise = runDepcruise(path.join(ROOT, repo))
+  const cruise = runDepcruise(appFolder(path.join(ROOT, repo)))
   const { resolvedDeps, edges } = crossFolderGraph(cruise.modules)
   console.log(
     repo.padEnd(REPO_COLUMN_WIDTH),

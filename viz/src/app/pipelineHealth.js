@@ -14,6 +14,7 @@ const validationChecks = (org) => [
   ['repoRenames', 'GitHub repos renamed (curated names auto-fixed at runtime)'],
   ['repoMissingOnGitHub', 'GitHub repos not found (deleted or no access)'],
   ['uncuratedRepos', 'Org repos with no inventory topics (not on the map — curate to include)'],
+  ['invalidTopics', 'Topics with an unknown value (ignored until fixed on GitHub)'],
   ['incompleteCuration', 'On the map but half-curated (missing owner/status/description)'],
   ['statusMismatch', 'Archived on GitHub but status not Removed (to be curated)'],
   ['azureStaleMappings', 'Stale Azure name mappings (repo-extra.json)'],

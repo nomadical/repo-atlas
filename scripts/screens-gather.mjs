@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 
 import { ROOT, AUDIT, maybeFetch } from './_paths.mjs'
 import { repos } from './repos.mjs'
+import { appFolder } from './lib/workspaces.mjs'
 import { extractEndpointsFromText, extractApiCallsFromText } from './lib/endpoints.mjs'
 
 const SOURCE_EXTENSIONS = ['.tsx', '.ts', '.jsx', '.js']
@@ -729,10 +730,11 @@ const carriesInformation = (screen) =>
 
 function gatherRepo(folder) {
   const repoDir = path.join(ROOT, folder)
-  const srcDir = path.join(repoDir, 'src')
+  const appDir = appFolder(repoDir)
+  const srcDir = path.join(appDir, 'src')
   if (!fs.existsSync(srcDir)) return null
   maybeFetch(repoDir)
-  const resolve = makeResolver(repoDir, readTsPaths(repoDir))
+  const resolve = makeResolver(appDir, readTsPaths(appDir))
   const routerFiles = listSourceFiles(srcDir).filter(isRouterFile)
 
   let method = 'router'

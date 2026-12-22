@@ -24,4 +24,9 @@ describe('pipelineHealth stale data', () => {
     const data = { ...generatedDaysAgo(9), validation: { staleClones: ['a', 'b'] } }
     expect(pipelineHealth(data, noNodes, { dataStaleDays: 7, now }).count).toBe(3)
   })
+
+  it('lists topics that were ignored for an unknown value', () => {
+    const data = { validation: { invalidTopics: ['web — unknown status "Currnet"'] } }
+    expect(pipelineHealth(data, noNodes).items[0].list).toEqual(data.validation.invalidTopics)
+  })
 })

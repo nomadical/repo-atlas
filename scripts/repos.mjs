@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execSync } from 'node:child_process'
 import { ROOT, AUDIT, ORG, inOrg } from './_paths.mjs'
+import { appFolder, hasSource } from './lib/workspaces.mjs'
 
 const REMOTE_TIMEOUT_MS = 5000
 const GH_LIST_TIMEOUT_MS = 20000
@@ -81,8 +82,9 @@ const isInOrg = (folder) => !OUTSIDE.includes(folder)
 export const repos = {
   all: ALL, // gather-arch
   feInOrg: ALL.filter(isInOrg), // extras-gather
-  // Module graphs grep src/, so repos without one (asset buckets, config-only, e2e-only) are skipped.
-  moduleGraph: ALL.filter((folder) => isInOrg(folder) && hasFile(folder, 'src')),
+  // Module graphs grep src/ (a monorepo app's too), so repos without one (asset buckets,
+  // config-only, e2e-only) are skipped.
+  moduleGraph: ALL.filter((folder) => isInOrg(folder) && hasSource(appFolder(path.join(ROOT, folder)))),
   workflows: ALL.filter((folder) => remotesByFolder.get(folder)), // parse-workflows (needs a remote)
 }
 

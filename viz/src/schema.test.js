@@ -23,6 +23,11 @@ describe('data schema', () => {
     expectValid(mainSchema, main)
   })
 
+  it('accepts a repo whose package.json has no name or version', () => {
+    const [repo, ...rest] = main.repos
+    expectValid(mainSchema, { ...main, repos: [{ ...repo, name: null, version: null }, ...rest] })
+  })
+
   it('fe-architecture-extras.json matches its schema', () => {
     expectValid(extrasSchema, extras)
   })

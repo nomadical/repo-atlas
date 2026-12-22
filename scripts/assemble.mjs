@@ -3,9 +3,15 @@ import path from 'node:path'
 
 import { ROOT, AUDIT, ORG, inOrg } from './_paths.mjs'
 import { uncloned, OUTSIDE, remoteOf } from './repos.mjs'
-import { loadInventory, ownValue, loadIntegrations, loadThirdPartyMeta } from './inventory.mjs'
+import {
+  ignoreInvalidTopics,
+  loadInventory,
+  loadIntegrations,
+  loadThirdPartyMeta,
+  ownValue,
+} from './inventory.mjs'
 import { loadServiceMap, serviceIdentity } from './service-map.mjs'
-import { putFirst, recordRestPair, azureAppAddress } from './lib/assemble-rules.mjs'
+import { azureAppAddress, missingCuration, putFirst, recordRestPair } from './lib/assemble-rules.mjs'
 
 const MS_PER_DAY = 86400000
 
@@ -39,6 +45,7 @@ const appConfig = readJson(path.join(AUDIT, 'config.json')) || {}
 
 // ---- Inventory ------------------------------------------------------------------------------
 const { inventory, byRepo, byName, ignored } = loadInventory()
+const invalidTopics = ignoreInvalidTopics(inventory)
 const serviceMap = loadServiceMap()
 const thirdPartyMeta = loadThirdPartyMeta()
 const integrations = loadIntegrations()
@@ -704,14 +711,11 @@ const NOTES_AS_OF = null
 const notes = []
 
 // ---- Pipeline self-checks (graph.js adds the Unclassified-repo check) --------------------------
-const REQUIRED_CURATION_FIELDS = ['owner', 'status', 'description']
-
 // Repo-backed components that are on the map but render with gaps.
 function incompleteCuration() {
   return inventory
-    .filter((entry) => entry.repoName && entry.type)
     .map((entry) => {
-      const missing = REQUIRED_CURATION_FIELDS.filter((field) => !entry[field])
+      const missing = missingCuration(entry)
       return missing.length ? `${entry.name} — missing ${missing.join(', ')}` : null
     })
     .filter(Boolean)
@@ -742,6 +746,7 @@ const validation = {
     (missing) => `${missing.repo} (${[...missing.foundIn].join(', ')})`,
   ),
   uncuratedRepos,
+  invalidTopics,
   incompleteCuration: incompleteCuration(),
   statusMismatch: statusMismatches(),
 }
