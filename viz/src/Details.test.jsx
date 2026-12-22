@@ -49,3 +49,24 @@ it('follows only the pointer that started the drag and stops on pointercancel', 
   act(() => handle.dispatchEvent(pointer('pointermove', { pointerId: 1, clientX: right - 400 })))
   expect(widths).toEqual([500])
 })
+
+it('lists the issues of a card with their fix links', () => {
+  const issues = [
+    {
+      tone: 'bad',
+      title: 'CI failure',
+      hint: 'It failed.',
+      href: 'https://example.com/run',
+      action: 'Open run',
+    },
+    { tone: 'warn', title: 'Environment drift', hint: 'Deployed to demo.' },
+  ]
+  const container = render(<Details data={{ kind: 'backend', title: 'Orders', issues }} />)
+  const items = [...container.querySelectorAll('.issue')]
+  expect(items.map((item) => item.querySelector('b').textContent)).toEqual([
+    'CI failure',
+    'Environment drift',
+  ])
+  expect(items[0].querySelector('a').href).toBe('https://example.com/run')
+  expect(items[1].querySelector('a')).toBeNull()
+})

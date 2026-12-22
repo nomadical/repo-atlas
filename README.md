@@ -26,7 +26,8 @@ are configuration.*
 - **Drill-down into a client**: its screens (routes) and the backend endpoints each one calls.
 - **Golden Path compliance**: every repo scored against your engineering standards, tracked over
   time, with a curated log of accepted deviations.
-- **Health**: stale repos, dependency-version drift, open security alerts, failing CI.
+- **Health**: stale repos, dependency-version drift, open security alerts, failing CI. Each card shows
+  its number of issues; select it to see what to fix and where.
 - **Shareable URLs and embeddable slices** — the whole view lives in the URL, so any filtered slice
   can be framed in a wiki page.
 

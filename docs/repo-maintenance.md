@@ -106,6 +106,7 @@ Not every repo is a component. PoCs, demos, scratch repos, dev tooling, and one-
 - **Weekly backlog issue** — the [curation report](../scripts/curation-report.mjs) runs every
   Monday and opens/updates a single tracking issue, grouped by owning team, listing uncurated and
   half-curated repos. Run it locally any time: `node scripts/curation-report.mjs`.
+- **Issue count on each card** — select the card to see what's missing or failing, with links to fix it.
 - **In-app health pill** — the ⚠ pill on the live map surfaces uncurated repos, half-curated
   components, and Azure/inventory drift in real time.
 

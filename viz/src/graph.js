@@ -1,5 +1,6 @@
 import dagre from '@dagrejs/dagre'
 import { MarkerType } from '@xyflow/react'
+import { hasFailedCi, indexFindings, issuesOf, severeAlertCount } from './issues.js'
 
 const nonEmptyOr = (list, fallback) => (Array.isArray(list) && list.length ? list : fallback)
 
@@ -172,12 +173,7 @@ const clusterOf = (repo, clusters = DEFAULT_CLUSTERS) => clusterOfInv(repo.inven
 
 // Open high/critical Dependabot alerts, or a latest CI run that didn't succeed. Shared by the card
 // badge, the Details and table columns, and the At-risk filter.
-export const isAtRisk = (health) => {
-  if (!health) return false
-  const severeAlerts = (health.alerts?.high || 0) + (health.alerts?.critical || 0)
-  const ciFailed = !!health.ci?.conclusion && health.ci.conclusion !== 'success'
-  return severeAlerts > 0 || ciFailed
-}
+export const isAtRisk = (health) => severeAlertCount(health) > 0 || hasFailedCi(health)
 
 // Facets: each dimension (group, status, health, hidden) is a Set of allowed values; an empty or
 // absent Set means no constraint. Values OR within a dimension and AND across dimensions. The graph
@@ -367,19 +363,27 @@ function stalenessOf(data) {
   return { daysSinceCommit, isStale }
 }
 
-// Card badges for newly discovered repos and half-curated ones (missing owner, status or desc).
-function curationFlagger(validation) {
+function newRepoFlagger(validation) {
   const newFolders = new Set(validation.newlyDiscovered || [])
-  const incompleteFolders = new Set([
-    ...(validation.uncuratedRepos || []),
-    ...(validation.incompleteCuration || []).map((entry) => String(entry).split(' — ')[0]),
-  ])
-  return (folder) => {
-    const flags = {}
-    if (newFolders.has(folder)) flags.isNew = true
-    if (incompleteFolders.has(folder)) flags.incomplete = true
-    return flags
+  return (folder) => newFolders.has(folder)
+}
+
+// Outdated dependencies per card, named after the card they point at.
+function laggingDepsByCard({ nodes, edges }) {
+  const titleById = new Map(nodes.map((node) => [node.id, String(node.data.title).replace('\n', ' ')]))
+  const byCard = new Map()
+  for (const { source, target, data } of edges) {
+    if (!data?.drift) continue
+    const lagging = { label: titleById.get(target), version: data.version, latest: data.scdLatest }
+    byCard.set(source, [...(byCard.get(source) || []), lagging])
   }
+  return byCard
+}
+
+function attachIssues(graph, validation) {
+  const findings = indexFindings(validation)
+  const laggingDeps = laggingDepsByCard(graph)
+  for (const node of graph.nodes) node.data.issues = issuesOf(node.data, findings, laggingDeps.get(node.id))
 }
 
 // ---- backends ---------------------------------------------------------------------------------
@@ -387,10 +391,10 @@ function curationFlagger(validation) {
 const scanNamesOf = (scan) => [scan.folder, scan.repoName, scan.canonicalName].filter(Boolean)
 
 // A scanned backend that no curated entry covers is added automatically, flagged needsCuration so
-// the missing host and wiring show up in the Admin panel. Any of the scan's names (clone folder,
+// its card says the host and wiring are missing. Any of the scan's names (clone folder,
 // remote basename, post-rename name) matching a curated `repo` counts as covered, so a stale-named
 // clone doesn't spawn a duplicate.
-function uncuratedBackends(scanned, curated) {
+function uncuratedBackends(scanned, curated, needsCuration) {
   const curatedRepos = new Set(curated.map((backend) => backend.repo).filter(Boolean))
   return scanned
     .filter((scan) => !scanNamesOf(scan).some((name) => curatedRepos.has(name)))
@@ -405,7 +409,7 @@ function uncuratedBackends(scanned, curated) {
         canonicalName: scan.canonicalName,
         host: null,
         derived: true,
-        needsCuration: true,
+        needsCuration,
       }
     })
 }
@@ -453,7 +457,7 @@ function partnersByBackend(links, backendsById) {
 function indexBackends(data, repos, inventory, topology) {
   const scanned = data.extras?.backends?.scanned || []
   const curated = topology.backends || []
-  const list = [...curated, ...uncuratedBackends(scanned, curated)]
+  const list = [...curated, ...uncuratedBackends(scanned, curated, data.config?.curationHints !== false)]
   const byId = new Map(list.map((backend) => [backend.id, backend]))
 
   const firstInventoryOfRepo = (repoName) => repoName && inventory.byRepo.get(repoName)?.[0]
@@ -526,7 +530,7 @@ function addBackendCard(ctx, id) {
       },
       inventory,
       status: inventory?.status || null,
-      flags: backend.needsCuration ? { incomplete: true } : ctx.flagsFor(backend.repo),
+      isNew: ctx.isNewRepo(backend.repo),
     }),
   )
 }
@@ -549,7 +553,7 @@ function addRepoCards(ctx) {
         status: repo.inventory?.status || null,
         stale: staleness.isStale(repo),
         staleDays: staleness.daysSinceCommit(repo),
-        flags: ctx.flagsFor(repo.folder),
+        isNew: ctx.isNewRepo(repo.folder),
       }),
     )
   }
@@ -631,7 +635,12 @@ function dependencyEdge({ sourceId, targetId, dep, isUi, behind, latestUi }) {
     target: targetId,
     label: behind ? `${dep.version} ⚠` : dep.version,
     animated: isUi,
-    data: { drift: !!behind, scdLatest: latestUi, ...(dep.dev && { devOnly: true }) },
+    data: {
+      drift: !!behind,
+      scdLatest: latestUi,
+      ...(behind && { version: dep.version }),
+      ...(dep.dev && { devOnly: true }),
+    },
     style: {
       stroke: behind ? '#e53935' : '#7c4dff',
       strokeWidth: isUi ? 2 : 1,
@@ -1033,7 +1042,7 @@ export function buildGraph(data, opts = {}) {
     isUiPackage: (name) => uiPackages.has(name),
     tagsFor: productTagger(data.config),
     staleness: stalenessOf(data),
-    flagsFor: curationFlagger(data.validation || {}),
+    isNewRepo: newRepoFlagger(data.validation || {}),
   }
 
   addRepoCards(ctx)
@@ -1046,6 +1055,8 @@ export function buildGraph(data, opts = {}) {
   addContentRepos(ctx)
   if (layers.components && (data.inventory || []).length) addInventoryCatalog(ctx)
   if (layers.serviceLinks && (data.integrations || []).length) addServiceLinks(ctx)
+  // Before any filter, so hiding arrows doesn't change a card's count.
+  attachIssues(ctx.graph, data.validation)
 
   // Hidden arrow classes go before pruning and layout, so a node left edge-less by them is dropped
   // and the lanes reflow. The unfiltered list still decides which classes the Legend offers.

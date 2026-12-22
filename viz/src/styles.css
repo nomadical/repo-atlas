@@ -1534,10 +1534,44 @@ body {
   color: var(--danger-ink);
   font-weight: 600;
 }
-/* at-a-glance health flag on a card (only shown when there's a problem) */
-.node-flag.health-flag {
+/* per-card issues: the count pill on a card and the list in the Details panel */
+.node-flag.bad {
   background: var(--danger-bg);
   color: var(--danger-ink);
+}
+.panel .issue-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.panel .issue {
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+.issue.bad {
+  background: var(--danger-bg);
+}
+.issue.warn {
+  background: var(--warn-bg);
+}
+.issue.bad b {
+  color: var(--danger-ink);
+}
+.issue.warn b {
+  color: var(--warn-ink);
+}
+.issue p {
+  margin: 2px 0 0;
+  color: var(--ink);
+}
+.issue a {
+  display: inline-block;
+  margin-top: 4px;
+  color: inherit;
+  font-weight: 600;
 }
 /* Figma-style alignment guides painted over the flow while an admin drags a card. */
 .rf-helper-lines {

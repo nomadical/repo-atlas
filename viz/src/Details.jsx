@@ -207,7 +207,7 @@ export default function Details({
 }
 
 // Inventory-backed sections shown for both repos and repo-less resources.
-function InventorySections({ inventory, docSearchUrl, frameworkConsumers, navigate }) {
+function InventorySections({ inventory, issues, docSearchUrl, frameworkConsumers, navigate }) {
   return (
     <>
       <InventorySection inv={inventory} docSearchUrl={docSearchUrl} />
@@ -218,6 +218,7 @@ function InventorySections({ inventory, docSearchUrl, frameworkConsumers, naviga
           onNavigate={navigate}
         />
       ) : null}
+      <IssuesSection issues={issues} />
       <HealthSection health={inventory?.health} pushedAt={inventory?.pushedAt} />
       <AzureServiceSection inv={inventory} />
     </>
@@ -286,6 +287,7 @@ function ResourceBody({ data, navigate, docSearchUrl, frameworkConsumers }) {
       <ChipSection title={`Modules (${resource?.modules?.length})`} items={resource?.modules} />
       <InventorySections
         inventory={data.inventory}
+        issues={data.issues}
         docSearchUrl={docSearchUrl}
         frameworkConsumers={frameworkConsumers}
         navigate={navigate}
@@ -353,6 +355,7 @@ function RepoBody({
       {description ? <p className="purpose">{description}</p> : null}
       <InventorySections
         inventory={data.inventory}
+        issues={data.issues}
         docSearchUrl={docSearchUrl}
         frameworkConsumers={frameworkConsumers}
         navigate={navigate}
@@ -618,6 +621,27 @@ function ScreenDetails({ screen, clientTitle, width, onResize, onClose }) {
         )}
       </Section>
     </Panel>
+  )
+}
+
+function IssuesSection({ issues }) {
+  if (!issues?.length) return null
+  return (
+    <Section title={`Issues (${issues.length})`}>
+      <ul className="issue-list">
+        {issues.map((issue) => (
+          <li key={issue.title} className={`issue ${issue.tone}`}>
+            <b>{issue.title}</b>
+            <p>{issue.hint}</p>
+            {issue.href ? (
+              <a href={issue.href} target="_blank" rel="noreferrer">
+                {issue.action} ↗
+              </a>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </Section>
   )
 }
 

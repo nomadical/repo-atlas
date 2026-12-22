@@ -40,6 +40,8 @@ function mapConfig(org, repoCount, { owners, clusters }, positions) {
     title: `${org} · Architecture Map`,
     subtitle: `Rough map of ${repoLabel}. Types and groups are guessed where topics are missing.`,
     defaultMode: 'overview',
+    // nothing is curated in a trial, so don't report it as missing
+    curationHints: false,
     owners,
     clusters,
     layout: { overview: positions, dev: positions },

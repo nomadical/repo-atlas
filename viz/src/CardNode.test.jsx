@@ -19,3 +19,18 @@ it('counts several integrations in the plural', () => {
   const container = renderCard({ repo: { externals: [{ name: 'Stripe' }, { name: 'SAP' }] } })
   expect(container.querySelector('.node-ext').textContent.trim()).toBe('2 integrations')
 })
+
+it('shows one issue count in the tone of the worst issue', () => {
+  const issues = [
+    { tone: 'warn', title: 'Missing owner' },
+    { tone: 'bad', title: 'CI failure' },
+  ]
+  const flag = renderCard({ issues }).querySelector('.node-flag')
+  expect(flag.textContent).toBe('2 issues')
+  expect(flag.classList.contains('bad')).toBe(true)
+  expect(flag.title).toContain('• Missing owner\n• CI failure')
+})
+
+it('shows no issue flag on a healthy card', () => {
+  expect(renderCard({ issues: [] }).querySelector('.node-flag')).toBeNull()
+})

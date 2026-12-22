@@ -638,7 +638,12 @@ describe('buildGraph', () => {
     }
     const graph = buildGraph(fixture, { mode: 'dev' })
     const lagging = graph.edges.find((e) => e.source === 'lagging-app')
-    expect(lagging.data).toEqual({ drift: true, scdLatest: '2.0.0' })
+    expect(lagging.data).toEqual({ drift: true, scdLatest: '2.0.0', version: '1.0.0' })
+    const issueCount = (graph, id) => graph.nodes.find((node) => node.id === id).data.issues.length
+    expect(issueCount(graph, 'lagging-app')).toBe(1)
+    expect(issueCount(graph, 'current-app')).toBe(0)
+    const arrowsHidden = buildGraph(fixture, { mode: 'dev', hiddenEdgeTypes: new Set(['drift']) })
+    expect(issueCount(arrowsHidden, 'lagging-app')).toBe(1)
     // no pinned version means we can't tell whether it lags
     const unpinned = graph.edges.find((e) => e.source === 'unpinned-app')
     expect(unpinned.data.drift).toBe(false)
@@ -671,5 +676,23 @@ describe('buildGraph', () => {
     const graph = buildGraph(data, { mode: 'dev', facets: groups(...ALL_CLUSTERS) })
     for (const n of graph.nodes.filter((n) => n.type === 'card' && n.data.repo))
       expect(n.id).toBe(nodeIdOf(n.data.repo))
+  })
+})
+
+describe('scanned backends without a curated entry', () => {
+  const issuesWith = (curationHints) => {
+    const fixture = {
+      ...data,
+      config: { ...config, curationHints },
+      integrations: [{ source: 'ledger', target: 'billing', channel: 'REST' }],
+      extras: { backends: { scanned: [{ folder: 'ledger' }, { folder: 'billing' }] } },
+    }
+    const graph = buildGraph(fixture, { mode: 'dev' })
+    return graph.nodes.find((n) => n.data.title === 'ledger').data.issues.map((issue) => issue.title)
+  }
+
+  it('are reported as not curated, unless the map opts out', () => {
+    expect(issuesWith(undefined)).toEqual(['Backend not curated'])
+    expect(issuesWith(false)).toEqual([])
   })
 })
