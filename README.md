@@ -33,7 +33,7 @@ are configuration.*
 ## Try it on your org
 
 ```bash
-npx repo-atlas --org your-org
+npx @nomadical/repo-atlas --org your-org
 ```
 
 This clones the 50 most recently pushed repos to a temporary folder, runs the pipeline over them and

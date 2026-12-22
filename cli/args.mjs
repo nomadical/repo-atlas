@@ -10,7 +10,7 @@ const ACCOUNT_NAME = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i
 export const HELP = `repo-atlas: a rough architecture map of a GitHub org, from one command
 
 Usage
-  npx repo-atlas --org <name>
+  npx @nomadical/repo-atlas --org <name>
 
 Options
   --org <name>     GitHub organisation or user to map
@@ -44,7 +44,7 @@ function wholeNumber(value, name, min, max) {
 export function readArgs(argv) {
   const { values } = parseArgs({ args: argv, options: OPTIONS })
   if (values.help) return { help: true }
-  if (!values.org) throw new Error('--org is required, for example: npx repo-atlas --org my-org')
+  if (!values.org) throw new Error('--org is required, for example: npx @nomadical/repo-atlas --org my-org')
   if (!ACCOUNT_NAME.test(values.org)) throw new Error(`"${values.org}" is not a valid GitHub account name`)
   return {
     help: false,
