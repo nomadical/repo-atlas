@@ -34,12 +34,14 @@ const dirNames = () => {
 
 const isSubjectRepo = (name) => name !== SELF && isGitRepo(name)
 const isNodeRepo = (name) => hasFile(name, 'package.json')
+// Opt-in: also map repos in other languages, which have no package.json to read.
+const ANY_LANGUAGE = process.env.ATLAS_ANY_LANGUAGE === '1'
 const hasJavaBuild = (name) => JAVA_BUILD_FILES.some((file) => hasFile(name, file))
 
-// All cloned Node repos under ROOT, alphabetical.
+// All cloned Node repos under ROOT, alphabetical. Every repo with ATLAS_ANY_LANGUAGE=1.
 export const discoverRepoFolders = () =>
   dirNames()
-    .filter((name) => isSubjectRepo(name) && isNodeRepo(name))
+    .filter((name) => isSubjectRepo(name) && (ANY_LANGUAGE || isNodeRepo(name)))
     .sort()
 
 // backend-scan.mjs scans the union of this set and the BACKEND_REPOS env (the CI clone list).

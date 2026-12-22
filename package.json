@@ -1,17 +1,45 @@
 {
   "name": "repo-atlas",
-  "private": true,
+  "version": "0.1.0",
+  "description": "An architecture map of a GitHub org, built from its repos",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nomadical/repo-atlas.git"
+  },
+  "homepage": "https://github.com/nomadical/repo-atlas#readme",
+  "keywords": [
+    "architecture",
+    "diagram",
+    "dependency-graph",
+    "github",
+    "monorepo",
+    "service-catalog"
+  ],
   "type": "module",
+  "bin": {
+    "repo-atlas": "cli/repo-atlas.mjs"
+  },
+  "files": [
+    "cli",
+    "scripts",
+    "viz/dist",
+    "!**/*.test.mjs"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "regenerate": "node scripts/gather-arch.mjs && node scripts/parse-workflows.mjs && node scripts/module-graph.mjs && node scripts/azure-gather.mjs && node scripts/github-inventory.mjs && node scripts/sync-names.mjs && node scripts/backend-scan.mjs && node scripts/assemble.mjs && node scripts/extras-gather.mjs && node scripts/depcruise-accurate.mjs && node scripts/screens-gather.mjs && node scripts/extras-assemble.mjs && node scripts/check-demo-data.mjs --warn",
     "guard": "node scripts/guard-data.mjs",
     "history:append": "node golden-path/append-history.mjs",
     "history:guard": "node golden-path/guard-history.mjs",
-    "test": "node --test scripts/*.test.mjs golden-path/test/*.test.mjs && npm --prefix viz test",
+    "test": "node --test cli/*.test.mjs scripts/*.test.mjs golden-path/test/*.test.mjs && npm --prefix viz test",
     "build": "npm --prefix viz ci && npm --prefix viz run build && node scripts/bundle.mjs",
     "dev": "npm --prefix viz run dev",
-    "format": "viz/node_modules/.bin/oxfmt --write scripts server golden-path viz/src viz/vite.config.mjs viz/vitest.config.mjs",
-    "format:check": "viz/node_modules/.bin/oxfmt --check scripts server golden-path viz/src viz/vite.config.mjs viz/vitest.config.mjs",
-    "hooks": "git config core.hooksPath .githooks"
+    "format": "viz/node_modules/.bin/oxfmt --write cli scripts server golden-path viz/src viz/vite.config.mjs viz/vitest.config.mjs",
+    "format:check": "viz/node_modules/.bin/oxfmt --check cli scripts server golden-path viz/src viz/vite.config.mjs viz/vitest.config.mjs",
+    "hooks": "git config core.hooksPath .githooks",
+    "prepack": "npm --prefix viz ci && npm --prefix viz run build"
   }
 }
