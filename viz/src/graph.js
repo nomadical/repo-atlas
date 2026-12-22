@@ -63,8 +63,8 @@ export const TAG_COLOR = {}
 // targets; `testsFallback` marks the node that test-harness repos without a target link to.
 // config.json `deployTargets` replaces the whole list.
 const DEFAULT_DEPLOY_TARGETS = [
-  { id: 'inf-blob', label: 'Azure Storage $web\n+ Front Door/CDN', match: 'blob|\\$web|front door' },
-  { id: 'inf-acr', label: 'Azure Container Registry\n+ docker-compose', match: 'container' },
+  { id: 'inf-blob', label: 'Static hosting', match: 'blob|static web app|front door' },
+  { id: 'inf-acr', label: 'Container registry', match: 'container' },
   { id: 'inf-ci', label: 'GitHub Actions\n(CI)', testsFallback: true },
 ]
 const deployTargetsOf = (config) => nonEmptyOr(config?.deployTargets, DEFAULT_DEPLOY_TARGETS)

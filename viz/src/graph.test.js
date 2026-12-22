@@ -212,6 +212,27 @@ describe('buildGraph', () => {
     }
   })
 
+  it('names no cloud provider in the default deploy targets', () => {
+    const appDeployingTo = (folder, target) => ({
+      ...laneApp([]),
+      folder,
+      deployment: [{ target: [target] }],
+    })
+    const fixture = {
+      config: { ...config, deployTargets: undefined },
+      repos: withHub([
+        appDeployingTo('image-app', 'Container image'),
+        appDeployingTo('site-app', 'Azure Static Web App'),
+        appDeployingTo('some-lib', 'npm package publish'),
+      ]),
+      inventory: [],
+    }
+    const graph = buildGraph(fixture, { mode: 'dev', layers: { deploy: true } })
+    const targets = graph.nodes.filter((n) => n.data.kind === 'infra')
+    expect(targets.map((n) => n.data.title).sort()).toEqual(['Container registry', 'Static hosting'])
+    expect(graph.edges.filter((e) => e.id.startsWith('dpl-'))).toHaveLength(2)
+  })
+
   it('hides every backend node (incl. deployArtifact ones) when the Resources layer is off', () => {
     // deployArtifact backends must not survive on the Deployments layer with Resources unchecked.
     const graph = buildGraph(data, {

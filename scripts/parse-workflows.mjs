@@ -2,27 +2,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { ROOT, AUDIT } from './_paths.mjs'
+import { detectDeployTargets } from './lib/deploy-targets.mjs'
 import { repos } from './repos.mjs'
 
 const ENVIRONMENTS = ['dev', 'test', 'pre', 'prod', 'demo', 'poc']
 const TRIGGERS = ['push', 'pull_request', 'workflow_dispatch', 'workflow_call', 'schedule', 'release']
 
-// Checked in order; a workflow can match several targets.
-const DEPLOY_TARGETS = [
-  ['Azure Static Web App', /static[_-]?web[_-]?app|staticwebapp|swa_/i],
-  ['Azure Blob ($web static site)', /blob|az storage blob|storage account|web\.core\.windows\.net|\$web/i],
-  ['Azure Front Door/CDN purge', /front[_ -]?door|afd|cdn|purge/i],
-  ['Container image', /docker|container|acr\.io|azurecr|ghcr\.io|registry/i],
-  ['Atlassian Forge', /forge deploy|@forge/i],
-  ['npm package publish', /npm publish|yalc|registry\.npmjs|github packages|GITHUB_TOKEN.*publish/i],
-  ['Azure App Service/Functions', /azure\/webapps-deploy|app service|azure\/functions/i],
-]
-
 const DEPLOY_PATTERN = /deploy|publish|release|blob|forge deploy|webapps-deploy/i
 const NON_DEPLOY_FILE_PATTERN = /gitleaks|add_labels|docs-check/i
-
-const detectTargets = (text) =>
-  DEPLOY_TARGETS.filter(([, pattern]) => pattern.test(text)).map(([name]) => name)
 
 const unquote = (value) => value.trim().replace(/['"]/g, '')
 
@@ -59,7 +46,7 @@ const parseWorkflow = (dir, file) => {
     branches: extractBranches(text),
     deploys,
     environments: deploys ? environments : [],
-    target: deploys ? detectTargets(text) : [],
+    target: deploys ? detectDeployTargets(text) : [],
   }
 }
 
