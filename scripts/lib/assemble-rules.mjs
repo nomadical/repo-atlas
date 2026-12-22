@@ -1,5 +1,13 @@
 // Small pure rules from assemble.mjs, kept here so they can be tested without running the pipeline.
 
+export const CURATION_FIELDS = ['owner', 'status', 'description']
+
+// What a component on the map still lacks. Archived repos are read-only, so nobody can add it.
+export function missingCuration(component) {
+  if (!component.repoName || !component.type || component.archived) return []
+  return CURATION_FIELDS.filter((field) => !component[field])
+}
+
 // Adds a token to a lowercased-token index. The first entry for a token wins, whatever its case.
 export function putFirst(index, token, value) {
   if (!token) return

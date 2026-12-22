@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -9,6 +9,7 @@ import { gitEnv } from './clone.mjs'
 import { buildMapData } from './pipeline.mjs'
 
 const ORG = 'acme'
+const hasRipgrep = !spawnSync('rg', ['--version']).error
 
 function createRepo(reposDir, name, files) {
   const repoDir = path.join(reposDir, name)
@@ -41,6 +42,12 @@ test('maps repos of any language without topics, configuration or demo data', as
     createRepo(reposDir, 'shop', {
       'package.json': { name: 'root', private: true, dependencies: { 'react-dom': '19', '@acme/ui': '^2' } },
     }),
+    createRepo(reposDir, "back'office", {
+      'package.json': { private: true, workspaces: ['apps/*'] },
+      "apps/ad'min/package.json": { name: 'admin', dependencies: { 'react-dom': '19', react: '19' } },
+      "apps/ad'min/src/pages/orders.js": "import '../api/client'\nuseOrderEndpoints('orders/list')\n",
+      "apps/ad'min/src/api/client.js": 'export {}\n',
+    }),
     createRepo(reposDir, 'orders', {
       'go.mod': `module github.com/${ORG}/orders\n`,
       'cmd/orders/main.go': 'package main\n',
@@ -51,6 +58,7 @@ test('maps repos of any language without topics, configuration or demo data', as
   const { data, linkCount } = await buildMapData({ org: ORG, repos, reposDir, dataDir })
 
   assert.deepEqual(Object.fromEntries(data.repos.map((repo) => [repo.folder, repo.kind])), {
+    "back'office": 'client',
     billing: 'service',
     kit: 'library',
     orders: 'service',
@@ -62,6 +70,10 @@ test('maps repos of any language without topics, configuration or demo data', as
     shop.internalDeps.map((dependency) => dependency.name),
     ['kit'],
   )
+  const monorepo = data.repos.find((repo) => repo.folder === "back'office")
+  assert.equal(monorepo.toolingVersions.react, '19')
+  assert.deepEqual(monorepo.moduleGraph.edges, [['src/pages', 'src/api']])
+  if (hasRipgrep) assert.deepEqual(monorepo.endpoints, ['orders/list'])
   assert.equal(data.config.title, 'acme · Architecture Map')
   assert.deepEqual(data.integrations, [])
 })

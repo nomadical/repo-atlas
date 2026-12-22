@@ -1,7 +1,7 @@
 // Tests for the pure rules assemble.mjs is built on. Run with `node --test`.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { putFirst, recordRestPair, azureAppAddress } from './lib/assemble-rules.mjs'
+import { azureAppAddress, missingCuration, putFirst, recordRestPair } from './lib/assemble-rules.mjs'
 
 // ---- putFirst -------------------------------------------------------------------------
 
@@ -63,4 +63,13 @@ test('azureAppAddress: falls back when prod has no domains', () => {
 test('azureAppAddress: falls back when prod is missing, null when no env has domains', () => {
   assert.equal(azureAppAddress({ dev: { domains: ['dev.example.com'] } }), 'dev.example.com')
   assert.equal(azureAppAddress({ prod: {}, dev: { domains: [] } }), null)
+})
+
+// ---- missingCuration ------------------------------------------------------------------
+
+test('missingCuration: archived repos are read-only, so nothing is due', () => {
+  const component = { name: 'web', repoName: 'web', type: 'Client', owner: 'Storefront' }
+  assert.deepEqual(missingCuration(component), ['status', 'description'])
+  assert.deepEqual(missingCuration({ ...component, archived: true }), [])
+  assert.deepEqual(missingCuration({ ...component, repoName: null }), [])
 })

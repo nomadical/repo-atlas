@@ -67,7 +67,7 @@ description / `status` / `owner` renders on the map *with gaps* and is flagged
 
 | Topic | Pick from | Notes |
 | --- | --- | --- |
-| `type-*` | `client` · `service` · `library` · `assets` · `tests` · `third-party-service` · `firmware` · `infra` · `hardware` · `data` · `config` | **Closed list** — a typo fails the data refresh |
+| `type-*` | `client` · `service` · `library` · `assets` · `tests` · `third-party-service` · `firmware` · `infra` · `hardware` · `data` · `config` | **Closed list** — a typo is ignored and shows up in the map's warnings |
 | `status-*` | `current` · `planned` · `sunsetting` · `removed` | **Closed list**. Keep it honest — a `sunsetting` repo still shipping is flagged as drift |
 | `owner-*` | your team (`owner-iss`, `owner-css-at`, …) | Open — new teams welcome |
 | `app-*` | one per app served (`app-skytrack`, `app-ci`, …) | Open — new apps auto-title |

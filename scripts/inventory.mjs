@@ -73,6 +73,46 @@ export const SUBTYPE_PARENTS = {
   Model: ['Library'],
 }
 
+// Values outside the closed lists, as [{ field, value, reason }]. Owner, app and cluster are open.
+export function closedListProblems(component) {
+  const { type, subtype, status } = component
+  const problems = []
+  const report = (field, value, reason) => problems.push({ field, value, reason })
+  const isKnown = (field, value) => Object.hasOwn(TOPIC_MAPS[field], value)
+
+  if (type && !isKnown('type', type)) report('type', type, `unknown type "${type}" (bad type-* topic?)`)
+  if (subtype && !isKnown('subtype', subtype)) {
+    report('subtype', subtype, `unknown subtype "${subtype}" (bad subtype-* topic?)`)
+  } else if (subtype && type && !SUBTYPE_PARENTS[subtype].includes(type)) {
+    const allowed = SUBTYPE_PARENTS[subtype].join(', ')
+    report(
+      'subtype',
+      subtype,
+      `subtype "${subtype}" is not valid for type "${type}" (allowed on: ${allowed})`,
+    )
+  }
+  if (status && !isKnown('status', status)) {
+    report('status', status, `unknown status "${status}" (bad status-* topic?)`)
+  }
+  return problems
+}
+
+// More than this is no typo but a broken run, which the guard should stop.
+const MAX_IGNORED_COMPONENTS = 5
+
+// Clears invalid values so one repo's typo can't block the refresh for every team, and returns a
+// message for each. Leaves everything alone when too many components are affected.
+export function ignoreInvalidTopics(inventory) {
+  const affected = inventory
+    .map((component) => ({ component, problems: closedListProblems(component) }))
+    .filter(({ problems }) => problems.length)
+  if (affected.length > MAX_IGNORED_COMPONENTS) return []
+  return affected.flatMap(({ component, problems }) => {
+    for (const { field } of problems) component[field] = ''
+    return problems.map(({ reason }) => `${component.name} — ${reason}`)
+  })
+}
+
 // Maps, so a topic like `constructor` can't hit an inherited object key.
 const slugToName = (map) => new Map(Object.entries(map).map(([name, slug]) => [slug, name]))
 const NAME_BY_SLUG = new Map(
@@ -122,8 +162,8 @@ export const parseTopics = (topics = []) => {
       parsed.applications.push(nameForSlug('app', topic) || slugToTitle(topic))
     else if (topic.startsWith(CLUSTER_PREFIX)) parsed.cluster = clusterName(topic)
     else if (topic.startsWith(OWNER_PREFIX)) parsed.owner = unknownOwnerName(topic)
-    // Unknown subtype/type/status slugs still parse (title-cased) so the guard rejects the typo:
-    // a closed enum must fail loudly, not no-op.
+    // Unknown subtype/type/status slugs still parse (title-cased) so the typo gets
+    // reported: a closed enum must fail loudly, not no-op.
     else if (topic.startsWith('subtype-')) parsed.subtype = slugToTitle(topic)
     else if (topic.startsWith('type-')) parsed.type = slugToTitle(topic)
     else if (topic.startsWith('status-')) parsed.status = slugToTitle(topic)

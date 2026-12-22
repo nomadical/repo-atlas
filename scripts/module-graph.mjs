@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import { ROOT, AUDIT } from './_paths.mjs'
 import { repos } from './repos.mjs'
+import { appFolder } from './lib/workspaces.mjs'
 
 // How many folder levels below src/ make up one graph node (src/<folder>).
 const FOLDER_DEPTH = 1
@@ -102,7 +103,8 @@ const collectCrossFolderEdges = (repoDir, files, topFolders) => {
 }
 
 const buildRepoGraph = (repo) => {
-  const repoDir = path.join(ROOT, repo)
+  // Paths in the graph stay relative to the app, so a monorepo's nodes read src/<folder> too.
+  const repoDir = appFolder(path.join(ROOT, repo))
   const srcDir = path.join(repoDir, 'src')
   if (!fs.existsSync(srcDir)) return { method: 'grep', error: 'no src', crossFolderEdges: 0, edges: [] }
   const topFolders = listTopFolders(srcDir)

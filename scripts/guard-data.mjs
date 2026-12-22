@@ -5,14 +5,17 @@
 //   Coverage   core repos present and counts not collapsed (e.g. a clone failed in CI)
 //   Integrity  every link source and design-system consumer resolves to a real node
 //   Schema     type/status/subtype are known values, catching typo'd topics (`status-currnet`)
-// Coverage, integrity and closed-enum failures are errors; the open owner field only warns.
+// Coverage, integrity and closed-enum failures are errors; the open owner field only warns. The
+// pipeline clears a few bad topics itself (ignoreInvalidTopics), so here they mean a broken run or
+// a hand edit.
 //
 // validate() is pure (data -> { errors, warnings, count }) so it can be unit-tested.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AUDIT } from './_paths.mjs'
-import { TOPIC_MAPS, SUBTYPE_PARENTS } from './inventory.mjs'
+import { TOPIC_MAPS, closedListProblems } from './inventory.mjs'
+import { CURATION_FIELDS, missingCuration } from './lib/assemble-rules.mjs'
 
 // Coverage tripwires, from config.json `guard`. They stop a half-failed regenerate run from
 // committing a map with half the estate missing: set them to today's real counts minus ~20%. Unset
@@ -39,7 +42,6 @@ export const MIN_INVENTORY = Number.isFinite(guardConfig.minInventory) ? guardCo
 
 const MS_PER_HOUR = 3600000
 const KAFKA_BUS = 'Kafka'
-const CURATION_FIELDS = ['owner', 'status', 'description']
 const ENV_INFIX = /\.(dev|test|pre|prod|demo|poc|nonprod|sandbox|e2e)(?=\.)/g
 
 // Requested with GUARD_MAX_AGE_HOURS after a regenerate. The pipeline tolerates individual script failures, so a
@@ -169,21 +171,6 @@ function checkBackendHosts(data, warnings) {
   }
 }
 
-// Subtype is a closed enum and must also suit its parent type.
-function checkSubtype(component, knownSubtypes, errors) {
-  if (!component.subtype) return
-  if (!knownSubtypes.has(component.subtype)) {
-    errors.push(`"${component.name}": unknown subtype "${component.subtype}" (bad subtype-* topic?)`)
-    return
-  }
-  const allowedTypes = SUBTYPE_PARENTS[component.subtype] || []
-  if (component.type && !allowedTypes.includes(component.type)) {
-    errors.push(
-      `"${component.name}": subtype "${component.subtype}" is not valid for type "${component.type}" (allowed on: ${allowedTypes.join(', ')})`,
-    )
-  }
-}
-
 // Half-curated components still render, and the per-component detail lives in
 // validation.incompleteCuration and the weekly curation report, so they get one summary line
 // instead of 70+ that would bury the real warnings.
@@ -201,27 +188,16 @@ function summarizeHalfCurated(halfCurated) {
 
 // Type and status are closed enums (errors); owner is an open set (warnings).
 function checkTopicSchema(data, errors, warnings) {
-  const knownTypes = new Set(Object.keys(TOPIC_MAPS.type))
-  const knownStatuses = new Set(Object.keys(TOPIC_MAPS.status))
   const knownOwners = new Set(Object.keys(TOPIC_MAPS.owner))
-  const knownSubtypes = new Set(Object.keys(TOPIC_MAPS.subtype || {}))
   const halfCurated = [] // repo-backed components with a type but missing a curation field
   for (const component of data.inventory) {
-    if (component.type && !knownTypes.has(component.type)) {
-      errors.push(`"${component.name}": unknown type "${component.type}" (bad type-* topic?)`)
-    }
-    checkSubtype(component, knownSubtypes, errors)
-    if (component.status && !knownStatuses.has(component.status)) {
-      errors.push(`"${component.name}": unknown status "${component.status}" (bad status-* topic?)`)
-    }
+    for (const { reason } of closedListProblems(component)) errors.push(`"${component.name}": ${reason}`)
     // With no `owners` in config.json there is no vocabulary to be off-schema against.
     if (knownOwners.size && component.owner && !knownOwners.has(component.owner)) {
       warnings.push(`"${component.name}": owner "${component.owner}" not in the documented schema`)
     }
-    if (component.repoName && component.type) {
-      const missing = CURATION_FIELDS.filter((field) => !component[field])
-      if (missing.length) halfCurated.push({ name: component.name, missing })
-    }
+    const missing = missingCuration(component)
+    if (missing.length) halfCurated.push({ name: component.name, missing })
   }
   if (halfCurated.length) warnings.push(summarizeHalfCurated(halfCurated))
 }

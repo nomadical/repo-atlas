@@ -2,7 +2,14 @@
 // regression here silently reshapes the map. Run with `node --test`.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseCsv, parseTopics, loadIntegrations, ownValue, TOPIC_MAPS } from './inventory.mjs'
+import {
+  parseCsv,
+  parseTopics,
+  loadIntegrations,
+  ownValue,
+  TOPIC_MAPS,
+  ignoreInvalidTopics,
+} from './inventory.mjs'
 
 // ---- parseCsv (RFC-4180) --------------------------------------------------------------
 
@@ -127,4 +134,26 @@ test('ownValue: reads own keys only, never Object.prototype built-ins', () => {
   assert.equal(ownValue(byRepo, 'constructor'), undefined)
   assert.equal(ownValue(byRepo, 'toString'), undefined)
   assert.equal(ownValue(undefined, 'svc'), undefined)
+})
+
+test('ignoreInvalidTopics clears a typo and reports it, leaving valid values alone', () => {
+  const inventory = [
+    { name: 'web', type: 'Client', subtype: '', status: 'Currnet', owner: 'Anyone' },
+    { name: 'lib', type: 'Library', subtype: 'Worker', status: 'Current' },
+    { name: 'odd', type: 'constructor', subtype: '', status: '' },
+    { name: 'ok', type: 'Service', subtype: 'API', status: 'Current' },
+  ]
+  const messages = ignoreInvalidTopics(inventory)
+  assert.equal(messages.length, 3)
+  assert.match(messages[0], /^web — unknown status "Currnet"/)
+  assert.deepEqual(inventory[0], { name: 'web', type: 'Client', subtype: '', status: '', owner: 'Anyone' })
+  assert.deepEqual(inventory[1], { name: 'lib', type: 'Library', subtype: '', status: 'Current' })
+  assert.equal(inventory[2].type, '')
+  assert.deepEqual(inventory[3], { name: 'ok', type: 'Service', subtype: 'API', status: 'Current' })
+})
+
+test('ignoreInvalidTopics leaves a mass failure for the guard to stop', () => {
+  const inventory = Array.from({ length: 6 }, (_, index) => ({ name: `c${index}`, status: 'Gone' }))
+  assert.deepEqual(ignoreInvalidTopics(inventory), [])
+  assert.ok(inventory.every((component) => component.status === 'Gone'))
 })

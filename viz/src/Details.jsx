@@ -330,7 +330,7 @@ function RepoBody({
         </h2>
       </div>
       <div className="muted">
-        {repo.name} · {repo.defaultBranch}
+        {[repo.name, repo.defaultBranch].filter(Boolean).join(' · ')}
         {repo.displayName && repo.displayName !== repo.folder ? (
           <>
             {' '}

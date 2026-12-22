@@ -34,8 +34,9 @@ the `owners` / `applications` vocabularies in [`config.json`](../config.template
 | Azure app key / ACR image | org custom properties `azure-app-key` / `acr-image` | override `repo-extra.json` azure maps |
 | Dates, comments, review trail | `inventory-extra.json` | can't live on a repo |
 
-`type`/`status` are **closed** enums — `scripts/guard-data.mjs` fails the data refresh if a
-component carries an unknown value (catches typos like `status-currnet`). `owner`/`app` are
+`type`/`status` are **closed** enums. An unknown value (a typo like `status-currnet`) is ignored and
+listed in the map's warnings, so one repo can't block the refresh for everyone. When more than five
+components have one, `scripts/guard-data.mjs` fails the refresh instead. `owner`/`app` are
 **open** so new teams and applications can be added without a code change; the guard only warns
 on an unrecognized owner.
 
@@ -62,8 +63,8 @@ GitHub topic rules: lowercase, dashes only. A team name containing dots maps dot
 
 ### `subtype-*` (closed, optional)
 
-An optional refinement of `type-*` — each subtype is valid only on its parent type (the guard
-fails a mismatched pair, e.g. `subtype-worker` on a Library). Unset = the plain type.
+An optional refinement of `type-*` — each subtype is valid only on its parent type (a
+mismatched pair is handled like an unknown value, e.g. `subtype-worker` on a Library). Unset = the plain type.
 
 | Topic | Parent type | Meaning |
 | --- | --- | --- |

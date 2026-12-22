@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process'
+import { execFileSync, execSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -9,6 +9,7 @@ import {
   extractTemplateEndpointsFromText,
   extractUrlEndpointsFromText,
 } from './lib/endpoints.mjs'
+import { mergeWorkspaces, readPackageJson, sourceFolders, workspaceMembers } from './lib/workspaces.mjs'
 
 const RG_MAX_BUFFER = 1024 * 1024 * 64
 const MAX_URL_FALLBACK_ENDPOINTS = 24
@@ -42,11 +43,10 @@ const INTERNAL_SCOPES = configArray(appConfig.internalScopes).map((scope) =>
 const LEGACY_PACKAGES = configArray(appConfig.legacyPackages)
 
 // Your own API domains as an rg alternation. Each is a literal domain suffix, so "example.com"
-// matches api.example.com but not notexample.com. The doubled backslash survives the shell's
-// double quotes.
+// matches api.example.com but not notexample.com.
 const API_DOMAIN_ALTERNATION =
   configArray(appConfig.apiDomains)
-    .map((domain) => domain.replace(/[.*+?^${}()|[\]\\]/g, '\\\\$&'))
+    .map((domain) => domain.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     .join('|') || null
 
 // Built-in npm -> SaaS mappings (stable, not org-specific), extended by repo-extra.json
@@ -260,11 +260,18 @@ const swaggerUrl = (hosts) => {
 }
 
 // ---- Endpoints -------------------------------------------------------------------------------
-// rg exits non-zero when nothing matches; its stdout is still the (empty) result.
-const runRipgrep = (command) => {
+let warnedAboutRipgrep = false
+
+// Runs without a shell, because folder names come from the scanned repos. rg exits non-zero when
+// nothing matches; its stdout is still the (empty) result.
+const runRipgrep = (args) => {
   try {
-    return execSync(command, { encoding: 'utf8', maxBuffer: RG_MAX_BUFFER })
+    return execFileSync('rg', args, { encoding: 'utf8', maxBuffer: RG_MAX_BUFFER })
   } catch (error) {
+    if (error.code === 'ENOENT' && !warnedAboutRipgrep) {
+      warnedAboutRipgrep = true
+      console.warn('gather-arch: ripgrep (rg) is not installed, so no endpoints are read')
+    }
     return error.stdout ? error.stdout.toString() : ''
   }
 }
@@ -273,19 +280,18 @@ const HOOK_CALL_PATTERN = 'use[A-Za-z]+Endpoints\\([^)]{0,200}'
 const API_TEMPLATE_PATTERN =
   '\\$\\{[A-Za-z0-9_]*(URL|Url|API|Api|BASE|Base|HOST|Host|ENDPOINT|Endpoint)[A-Za-z0-9_]*\\}'
 // Story fixtures (`${DEFAULT_URL}/first`, `gateway/22222/...`) must not leak in as endpoints.
-const NON_APP_FILE_GLOBS = "-g '!*.stories.*' -g '!*.test.*' -g '!*.spec.*' -g '!*.cy.*' -g '!*.mdx'"
+const NON_APP_FILES = ['!*.stories.*', '!*.test.*', '!*.spec.*', '!*.cy.*', '!*.mdx']
+const RG_ARGS = ['-IN', '--no-filename', '-g', '!node_modules']
 
 // Merges two structured sources: literal use*Endpoints('path') hook args and `${apiUrl}/path`
 // templates in the hook definition. A repo can use both, so the template pass always runs. Only
 // apps with no hook literal fall back to grepped backend URLs.
-const extractEndpoints = (repoDir) => {
-  const src = path.join(repoDir, 'src')
-  if (!fs.existsSync(src)) return []
-  const matchesOnly = (pattern, flags = '') =>
-    runRipgrep(`rg -oIN ${flags} --no-filename -g '!node_modules' "${pattern}" '${src}'`)
-  // Single-quoted so the shell leaves ${...} untouched.
-  const wholeLines = (pattern) =>
-    runRipgrep(`rg -IN --no-filename -g '!node_modules' ${NON_APP_FILE_GLOBS} '${pattern}' '${src}'`)
+const extractEndpoints = (srcDirs) => {
+  if (!srcDirs.length) return []
+  const matchesOnly = (pattern, ...flags) =>
+    runRipgrep([...RG_ARGS, '-o', ...flags, '-e', pattern, '--', ...srcDirs])
+  const nonAppGlobs = NON_APP_FILES.flatMap((glob) => ['-g', glob])
+  const wholeLines = (pattern) => runRipgrep([...RG_ARGS, ...nonAppGlobs, '-e', pattern, '--', ...srcDirs])
 
   const endpoints = extractEndpointsFromText(matchesOnly(HOOK_CALL_PATTERN, '-U'))
   const hadHookLiteral = endpoints.size > 0
@@ -304,9 +310,11 @@ const extractEndpoints = (repoDir) => {
 const gatherRepo = (folder) => {
   const repoDir = path.join(ROOT, folder)
   maybeFetch(repoDir)
-  const packageJson = readJson(path.join(repoDir, 'package.json'))
+  const rootPackage = readPackageJson(repoDir)
+  const members = workspaceMembers(repoDir, rootPackage)
+  const packageJson = mergeWorkspaces(rootPackage, members)
   const externals = detectExternals(packageJson, folder)
-  const endpoints = extractEndpoints(repoDir)
+  const endpoints = extractEndpoints(sourceFolders(repoDir, members))
   const hosts = hostsFor(folder)
   return {
     folder,
