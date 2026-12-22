@@ -170,8 +170,9 @@ export function LegendOverlay({ onClose }) {
                 serves; the small grey code is its abbreviation.
               </li>
               <li>
-                Cards flag <b>stale</b> repos (no commit in &gt; 120 days), incomplete curation, and open
-                alerts / failing CI.
+                Cards flag <b>stale</b> repos (no commit in &gt; 120 days) and count their <b>issues</b>: open
+                alerts, failing CI, outdated design-system versions, missing metadata. Select a card for the
+                list and the links to fix them.
               </li>
               <li>
                 Hover a card to spotlight its relations; a faint dotted arrow is an inferred, unverified link.

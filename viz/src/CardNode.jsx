@@ -2,6 +2,7 @@ import { memo } from 'react'
 import { Handle, Position } from '@xyflow/react'
 import { KIND } from './graph.js'
 import { Icon } from './icons.jsx'
+import { worstTone } from './issues.js'
 
 const STATUS_CLASS = { Sunsetting: 'st-sunsetting', Planned: 'st-planned', Removed: 'st-removed' }
 const UNKNOWN_KIND_COLOR = '#888'
@@ -22,38 +23,15 @@ function cardTooltip(kind, status, inventory) {
 
 const integrationCount = (count) => `${count} integration${count === 1 ? '' : 's'}`
 
-// Both "new" and "curate" mean "metadata still missing", so show a single flag.
-function CurationFlag({ flags }) {
-  if (flags?.incomplete) {
-    return (
-      <span className="node-flag warn" title="Incomplete curation — missing owner / status / description">
-        curate
-      </span>
-    )
-  }
-  if (flags?.isNew) {
-    return (
-      <span className="node-flag new" title="Newly discovered — not yet curated">
-        new
-      </span>
-    )
-  }
-  return null
-}
-
-// Flags repo health only when there's a problem: high/critical alerts or non-green CI.
-function HealthFlag({ health }) {
-  if (!health) return null
-  const alertCount = (health.alerts?.critical || 0) + (health.alerts?.high || 0)
-  const ciFailing = health.ci?.conclusion && health.ci.conclusion !== 'success'
-  if (!alertCount && !ciFailing) return null
-  const label = alertCount ? `${alertCount} alert${alertCount > 1 ? 's' : ''}` : 'CI'
-  const alertText = alertCount ? `${alertCount} high/critical Dependabot alerts` : ''
-  const separator = alertCount && ciFailing ? ' · ' : ''
-  const ciText = ciFailing ? `CI ${health.ci.conclusion}` : ''
+// The list with the fix links is in the Details panel.
+function IssueFlag({ issues }) {
+  const titles = issues.map((issue) => `• ${issue.title}`).join('\n')
   return (
-    <span className="node-flag health-flag" title={`${alertText}${separator}${ciText}`}>
-      {label}
+    <span
+      className={`node-flag ${worstTone(issues)}`}
+      title={`${titles}\n\nSelect the card for details and fixes`}
+    >
+      {issues.length} issue{issues.length === 1 ? '' : 's'}
     </span>
   )
 }
@@ -63,7 +41,6 @@ function CardNode({ data, selected }) {
   const kind = KIND[data.kind] || { color: UNKNOWN_KIND_COLOR, label: data.kind }
   const statusClass = data.status && STATUS_CLASS[data.status]
   const inventory = data.repo?.inventory || data.inventory
-  const health = data.repo?.inventory?.health || data.inventory?.health
   const titleLines = String(data.title).split('\n')
 
   return (
@@ -100,8 +77,12 @@ function CardNode({ data, selected }) {
             <Icon name="dot" /> stale
           </span>
         ) : null}
-        <CurationFlag flags={data.flags} />
-        <HealthFlag health={health} />
+        {data.issues?.length ? <IssueFlag issues={data.issues} /> : null}
+        {data.isNew ? (
+          <span className="node-flag new" title="Newly discovered: the repo was created recently">
+            new
+          </span>
+        ) : null}
       </div>
       <div className="node-title" title="Component name">
         {titleLines.map((line, index) => (
