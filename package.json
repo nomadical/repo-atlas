@@ -1,6 +1,6 @@
 {
   "name": "@nomadical/repo-atlas",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "An architecture map of a GitHub org, built from its repos",
   "license": "MIT",
   "repository": {
