@@ -1101,12 +1101,21 @@ const LANE_GAP = 120
 const FIRST_AUTO_LANE_X = 760
 const AFTER_ANCHOR = 'after:'
 const LOOSE_PACKAGES_DEFAULT_X = -690
-const UNCLASSIFIED_X = -1520
+const UNCLASSIFIED_GAP = 40
+// Bands are grids above and below the lanes. These rows apply while the lanes are short; taller
+// lanes push the bands further out.
 const EXTERNALS_BOTTOM_Y = -430
+const EXTERNALS_COLUMNS = 5
 const RESOURCES_Y = 470
-const DEPLOYMENTS_Y = 690
 const BUS_Y = 850
-const CATALOG_TOP_Y = 980
+const BAND_GAP_X = NODE_W + 36
+const BAND_GAP_Y = 104
+const MIN_BAND_COLUMNS = 4
+const MAX_BAND_COLUMNS = 8
+// Between the last row of one band and the first of the next, with room for outlines and labels.
+const BAND_SPACING = 220
+const BUS_SPACING = 160
+const CATALOG_SPACING = 130
 const CATALOG_COLUMNS = 7
 // sorts after any real layoutOrder index
 const UNORDERED = 999
@@ -1167,51 +1176,60 @@ function stackColumns(nodes, startX, dir) {
   return columns
 }
 
-// Mean x of the cards pointing at a node.
-function consumerMeanX(node, edges, nodesById) {
+// Mean x of the cards pointing at a node, or defaultX when none do.
+function consumerMeanX(node, edges, nodesById, defaultX) {
   const consumers = edges
     .filter((edge) => edge.target === node.id)
     .map((edge) => nodesById.get(edge.source))
     .filter(Boolean)
-  if (!consumers.length) return 0
+  if (!consumers.length) return defaultX
   return consumers.reduce((sum, consumer) => sum + consumer.position.x, 0) / consumers.length
 }
 
 const byConsumerX = (nodes, meanX) =>
   nodes.map((node) => ({ node, x: meanX(node) })).sort((a, b) => a.x - b.x)
 
-// One row, each node under its consumers, then pushed right until nothing overlaps.
-function placeUnderConsumers(nodes, y, meanX) {
-  const minGap = NODE_W + 40
-  let previousX = -Infinity
-  for (const { node, x: consumerX } of byConsumerX(nodes, meanX)) {
-    const x = Math.max(consumerX, previousX + minGap)
-    previousX = x
-    node.position = { x, y: y - NODE_H / 2 }
+// The box around placed cards. With none, a single card's space at the origin.
+function extentOf(nodes) {
+  const xs = nodes.length ? nodes.map((node) => node.position.x) : [-NODE_W / 2]
+  const ys = nodes.length ? nodes.map((node) => node.position.y) : [-NODE_H / 2]
+  const left = Math.min(...xs)
+  const right = Math.max(...xs) + NODE_W
+  return {
+    left,
+    right,
+    top: Math.min(...ys),
+    bottom: Math.max(...ys) + NODE_H,
+    centerX: (left + right) / 2,
   }
 }
 
-// A compact grid centred on centerX, growing up from bottomY, so wide fan-outs don't sprawl into
-// a single very wide row.
-function placeGridAbove(nodes, { bottomY, columns, centerX }, meanX) {
-  const gapX = NODE_W + 36
-  const gapY = 96
+// About as many columns as fit the width of the lanes, so a band wraps instead of sprawling.
+function bandColumns({ left, right }) {
+  const fitting = Math.round((right - left) / BAND_GAP_X)
+  return Math.max(MIN_BAND_COLUMNS, Math.min(MAX_BAND_COLUMNS, fitting))
+}
+
+// A grid centred on centerX whose first row is at topY. It fills column by column in consumer order,
+// so each card stays roughly in line with the cards that use it. Returns the last row's y.
+function placeBand(nodes, { topY, columns, centerX }, meanX) {
   const ordered = byConsumerX(nodes, meanX).map((entry) => entry.node)
   const rows = Math.ceil(ordered.length / columns)
+  const usedColumns = Math.ceil(ordered.length / rows)
+  const firstX = centerX - ((usedColumns - 1) * BAND_GAP_X) / 2
   ordered.forEach((node, i) => {
-    const row = Math.floor(i / columns)
-    const inRow = Math.min(columns, ordered.length - row * columns)
-    const rowWidth = (inRow - 1) * gapX
-    const column = i % columns
+    const column = Math.floor(i / rows)
+    const row = i % rows
     node.position = {
-      x: centerX - rowWidth / 2 + column * gapX - NODE_W / 2,
-      y: bottomY - (rows - 1 - row) * gapY - NODE_H / 2,
+      x: firstX + column * BAND_GAP_X - NODE_W / 2,
+      y: topY + row * BAND_GAP_Y - NODE_H / 2,
     }
   })
+  return topY + (rows - 1) * BAND_GAP_Y
 }
 
 // Edge-less inventory components, grouped by owner, in their own band below everything else.
-function placeCatalog(components) {
+function placeCatalog(components, { topY, centerX }) {
   const gapX = NODE_W + 30
   const gapY = 104
   const ordered = [...components].sort(
@@ -1224,8 +1242,8 @@ function placeCatalog(components) {
     const column = i % CATALOG_COLUMNS
     const inRow = Math.min(CATALOG_COLUMNS, ordered.length - row * CATALOG_COLUMNS)
     node.position = {
-      x: -((inRow - 1) * gapX) / 2 + column * gapX - NODE_W / 2,
-      y: CATALOG_TOP_Y + row * gapY - NODE_H / 2,
+      x: centerX - ((inRow - 1) * gapX) / 2 + column * gapX - NODE_W / 2,
+      y: topY + row * gapY - NODE_H / 2,
     }
   })
 }
@@ -1341,7 +1359,6 @@ function clusterLayout(nodes, edges, layout, config = {}, filtered = false, grou
   }
 
   const nodesById = new Map(nodes.map((node) => [node.id, node]))
-  const meanX = (node) => consumerMeanX(node, edges, nodesById)
   const ofKind = (...kinds) => nodes.filter((node) => kinds.includes(node.data.kind))
 
   // A package's inventory `cluster` routes it into that lane; fallback-cluster packages go to the
@@ -1394,10 +1411,9 @@ function clusterLayout(nodes, edges, layout, config = {}, filtered = false, grou
     node.position = { x: -40 - NODE_W / 2, y: -160 + i * 104 - NODE_H / 2 }
   })
 
-  // Externals in a grid above the main row, clear of its tallest box.
-  const externals = ofKind('external')
-  if (externals.length)
-    placeGridAbove(externals, { bottomY: EXTERNALS_BOTTOM_Y, columns: 5, centerX: 0 }, meanX)
+  // Catalog cards can be third-party services too, but they belong to the catalog band.
+  const isCatalogCard = (node) => node.id.startsWith('inv:')
+  const externals = ofKind('external').filter((node) => !isCatalogCard(node))
 
   // Anything left over, e.g. a repo newly added since the clusters were configured.
   const laneNodes = laneClusters.flatMap((cluster) => membersByLabel.get(cluster.label) || [])
@@ -1407,19 +1423,42 @@ function clusterLayout(nodes, edges, layout, config = {}, filtered = false, grou
   const unclassified = nodes.filter(
     (node) =>
       !placedIds.has(node.id) &&
-      !node.id.startsWith('inv:') &&
+      !isCatalogCard(node) &&
       !node.id.startsWith('bus:') &&
       !UNCLASSIFIABLE_KINDS.includes(node.data.kind),
   )
-  if (unclassified.length) stackColumn(unclassified, UNCLASSIFIED_X)
-  if (resources.length) placeUnderConsumers(resources, RESOURCES_Y, meanX)
-  if (deployTargets.length) placeUnderConsumers(deployTargets, DEPLOYMENTS_Y, meanX)
 
-  // The bus sits centred just above the catalog band.
+  // Lane anchors are fixed, so with a team filtered out the visible lanes sit off-centre. Everything
+  // else is placed around the lanes that are actually drawn.
+  const lanes = extentOf([...laneNodes, ...loosePackages, ...centreNodes])
+  if (unclassified.length) {
+    stackColumn(unclassified, lanes.left - COL_GAP - UNCLASSIFIED_GAP + NODE_W / 2)
+  }
+  const mainRow = extentOf([...laneNodes, ...loosePackages, ...centreNodes, ...unclassified])
+  const { centerX } = lanes
+  const meanX = (node) => consumerMeanX(node, edges, nodesById, centerX - NODE_W / 2)
+  const placeBandAt = (band, topY, columns = bandColumns(lanes)) =>
+    placeBand(band, { topY, columns, centerX }, meanX)
+
+  if (externals.length) {
+    const rows = Math.ceil(externals.length / EXTERNALS_COLUMNS)
+    const bottomY = Math.min(EXTERNALS_BOTTOM_Y, mainRow.top + NODE_H / 2 - BAND_SPACING)
+    placeBandAt(externals, bottomY - (rows - 1) * BAND_GAP_Y, EXTERNALS_COLUMNS)
+  }
+  let lastRowY = mainRow.bottom - NODE_H / 2
+  let nextBandY = Math.max(RESOURCES_Y, lastRowY + BAND_SPACING)
+  for (const band of [resources, deployTargets]) {
+    if (!band.length) continue
+    lastRowY = placeBandAt(band, nextBandY)
+    nextBandY = lastRowY + BAND_SPACING
+  }
+
+  // The bus sits just above the catalog band.
+  const busY = Math.max(BUS_Y, lastRowY + BUS_SPACING)
   const kafkaBus = nodesById.get(KAFKA_BUS_ID)
-  if (kafkaBus) kafkaBus.position = { x: -NODE_W / 2, y: BUS_Y - NODE_H / 2 }
-  const components = nodes.filter((node) => node.id.startsWith('inv:'))
-  if (components.length) placeCatalog(components)
+  if (kafkaBus) kafkaBus.position = { x: centerX - NODE_W / 2, y: busY - NODE_H / 2 }
+  const components = nodes.filter(isCatalogCard)
+  if (components.length) placeCatalog(components, { topY: busY + CATALOG_SPACING, centerX })
 
   // Before the boxes are measured, so boxes wrap moved cards.
   applyLayoutOverrides(nodes, layout)
