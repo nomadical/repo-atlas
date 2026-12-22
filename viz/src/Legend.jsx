@@ -186,6 +186,10 @@ export function LegendOverlay({ onClose }) {
                 members.
               </li>
               <li>
+                With a card selected, <b>Trace</b> lights everything it uses (Downstream) or everything that
+                uses it (Upstream), and <b>Route to…</b> shows the shortest connection to another card.
+              </li>
+              <li>
                 <b>Filters</b> narrows the map (groups, status, health, per-component) and — on the graph —
                 carries the Detail toggles and the Arrows / integrations show-hide.
               </li>

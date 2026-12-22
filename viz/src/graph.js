@@ -266,7 +266,7 @@ export const groupingFor = (data, groupBy) => {
 const MS_PER_DAY = 86400000
 const DEFAULT_STALE_DAYS = 120
 const KAFKA_NAME = 'Kafka'
-const KAFKA_BUS_ID = 'bus:kafka'
+export const KAFKA_BUS_ID = 'bus:kafka'
 const PACKAGE_SCOPE = /^@[^/]+\//
 const UNKNOWN_TAG_COLOR = '#888'
 // Resource, deploy and external nodes are dropped when nothing links to them.
@@ -886,6 +886,15 @@ function serviceLinkLabelColors(isKafka, unverified) {
   return { text: '#00838f', background: '#e0f7fa' }
 }
 
+// `topics` lets a trace follow each Kafka topic on its own (app/trace.js).
+function serviceLinkData(row, isKafka) {
+  const channels = row.channelFull || row.channel
+  return {
+    ...(row.channelFull && { channelFull: row.channelFull }),
+    ...(isKafka && channels && { topics: channels.split(',').map((topic) => topic.trim()) }),
+  }
+}
+
 // Unverified links (seeded from a description, not confirmed from code) render faint and dotted
 // with a ⚠ label, so they read as inferred rather than fact.
 function serviceLinkEdge(source, target, row) {
@@ -899,7 +908,7 @@ function serviceLinkEdge(source, target, row) {
     source,
     target,
     label: (unverified ? '⚠ ' : '') + text || undefined,
-    data: row.channelFull ? { channelFull: row.channelFull } : undefined,
+    data: serviceLinkData(row, isKafka),
     style: serviceLinkStyle(isKafka, unverified),
     labelStyle: { fontSize: 9, fill: colors.text },
     labelBgStyle: { fill: colors.background },

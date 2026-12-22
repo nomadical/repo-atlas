@@ -2,6 +2,7 @@
 // the default, so a default view keeps a clean URL and a default-on layer switched off survives a
 // reload. Legacy `be=1&dpl=1` links parse identically.
 import { LAYERS } from '../graph.js'
+import { TRACE_DIRECTIONS } from './trace.js'
 
 export const VIEW_LABELS = { graph: 'Graph', matrix: 'Matrix', table: 'Table', integrations: 'Integrations' }
 // The one view whitelist: the URL codec, applyViewParams and the Admin default-view select all use it.
@@ -66,6 +67,17 @@ export function facetsFromParams(params, defaultGroups) {
 
 export const hiddenEdgesFromParams = (params) => new Set(readList(params, 'hedge') ?? [])
 
+export function traceFromParams(params) {
+  const direction = params.get('reach')
+  return TRACE_DIRECTIONS.includes(direction) ? direction : null
+}
+
+const ROUTE_SEPARATOR = '~'
+export function routeFromParams(params) {
+  const [from, to] = (params.get('route') || '').split(ROUTE_SEPARATOR)
+  return from && to ? { from, to } : null
+}
+
 // Returns null when the groups match the default-on set, so the param is left out.
 export function groupParamFor(groups, defaultGroups) {
   const current = [...groups].sort()
@@ -89,6 +101,7 @@ const joinSet = (set) => [...set].join(',')
 export function serializeViewParams(state) {
   const { layers, facets, hiddenEdges, groupParam, dark, viewMode, view, groupBy, clientId, sel, defaults } =
     state
+  const { trace, route } = state
   const params = new URLSearchParams()
   for (const layer of LAYERS) {
     if (layers[layer.key] !== layer.default) params.set(layer.param, layers[layer.key] ? '1' : '0')
@@ -105,6 +118,8 @@ export function serializeViewParams(state) {
   if (clientId) params.set('client', clientId)
   const selection = selectionParam(sel)
   if (selection) params.set('sel', selection)
+  if (selection && trace) params.set('reach', trace)
+  if (route) params.set('route', route.from + ROUTE_SEPARATOR + route.to)
   // stay in kiosk mode across in-iframe reloads
   if (EMBED) params.set('embed', '1')
   return params
@@ -124,6 +139,8 @@ export function parseViewParams(query, { clusterDefs, defaults }) {
     groupBy: toGroupBy(params.get('by')),
     clientId: params.get('client') || null,
     selId: params.get('sel'),
+    trace: traceFromParams(params),
+    route: routeFromParams(params),
   }
 }
 

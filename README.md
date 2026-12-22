@@ -182,6 +182,12 @@ Two toolbar dropdowns separate *adding* detail from *narrowing*:
 relations; click a cluster to focus its members; click a card for full detail. Use **search** to
 highlight repos, the **⚠ health** pill for pipeline warnings, and **⎙ Export** to save a PNG.
 
+**Tracing connections.** Select a card and use the bar at the top of the map. **Downstream** lights
+everything it uses, however many steps away; **Upstream** lights everything that uses it, so you can
+see what a change might affect. **Route to…** shows the shortest connection to a second card. Kafka
+is followed per topic. Traces only follow what's on the map, so turn on the layers and arrows you
+want included. Shareable via `?sel=<card>&reach=down|up` and `?route=<card>~<card>`.
+
 **Drilling into a client.** Double-click a frontend card (or click *View N screens →*) to open its
 screens (routes) and the backend endpoints each one calls, with clickable Swagger links. Shareable
 via `?client=<repo-folder>`. Screen data is extracted heuristically by `scripts/screens-gather.mjs`
