@@ -26,6 +26,7 @@ import { Icon } from './icons.jsx'
 import ContextMenu from './ContextMenu.jsx'
 import EmbedDialog from './app/EmbedDialog.jsx'
 import FiltersMenu from './app/FiltersMenu.jsx'
+import TraceBar from './app/TraceBar.jsx'
 import {
   Brand,
   DetailSwitch,
@@ -54,6 +55,7 @@ import {
 import { clientScreenCount, findSelNode, singleLineTitle } from './app/nodes.js'
 import { filterSummary } from './app/filterSummary.js'
 import { pipelineHealth } from './app/pipelineHealth.js'
+import { useTrace } from './app/useTrace.js'
 import {
   EMBED,
   VIEW_LABELS,
@@ -415,21 +417,6 @@ export default function App() {
   useEffect(() => {
     load()
   }, [load])
-  // Escape clears the spotlight, selection and search, unless an overlay or menu owns it.
-  useEffect(() => {
-    const onKeyDown = (event) => {
-      if (event.key !== 'Escape') return
-      if (showLegend || showAdmin) return // those handle their own Escape
-      // Dismiss the embed dialog / context menu without also clearing what's underneath.
-      if (showEmbed) return setShowEmbed(false)
-      if (ctx) return setCtx(null)
-      setSel(null)
-      setBlockFocus(null)
-      setQuery('')
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [showLegend, showAdmin, showEmbed, ctx])
   const unlock = useCallback(
     async (passphrase) => {
       setGateBusy(true)
@@ -504,8 +491,11 @@ export default function App() {
   // Apply config defaults once, when the config first loads, and only where the URL didn't pin
   // the value: shared links win and in-session changes are never clobbered.
   const appliedDefaults = useRef(false)
+  const [defaultsReady, setDefaultsReady] = useState(false)
   useEffect(() => {
-    if (appliedDefaults.current || !data?.config) return
+    if (!data) return
+    setDefaultsReady(true)
+    if (appliedDefaults.current || !data.config) return
     appliedDefaults.current = true
     const loadedConfig = data.config
     const { defaultView, defaultMode, defaultTheme, clusters } = loadedConfig
@@ -641,7 +631,32 @@ export default function App() {
     return null
   }, [hoverId, searchMatches, blockFocus, selId])
 
-  const lit = useMemo(() => (focusNodes ? litAround(focusNodes, graph.edges) : null), [focusNodes, graph])
+  const tracing = useTrace(graph, selId)
+  const { trace, route, routeFrom, setRouteFrom, pickRouteEnd } = tracing
+  const { lit: tracedLit, clear: clearTrace, restore: restoreTrace } = tracing
+  // A trace or route outlasts hovering, so it can be followed with the mouse. A search still wins.
+  const lit = useMemo(() => {
+    if (tracedLit && !searchMatches) return tracedLit
+    return focusNodes ? litAround(focusNodes, graph.edges) : null
+  }, [tracedLit, searchMatches, focusNodes, graph])
+
+  // Escape clears the spotlight, selection and search, unless an overlay or menu owns it.
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return
+      if (showLegend || showAdmin) return // those handle their own Escape
+      // Dismiss the embed dialog / context menu without also clearing what's underneath.
+      if (showEmbed) return setShowEmbed(false)
+      if (ctx) return setCtx(null)
+      if (routeFrom) return setRouteFrom(null)
+      setSel(null)
+      setBlockFocus(null)
+      setQuery('')
+      clearTrace()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [showLegend, showAdmin, showEmbed, ctx, routeFrom, setRouteFrom, clearTrace])
 
   // Only className changes: spreading the existing nodes keeps their measured dims, so no flicker.
   // Unchanged nodes and edges keep their identity so React Flow skips re-rendering them.
@@ -679,6 +694,8 @@ export default function App() {
         groupBy,
         clientId,
         sel,
+        trace,
+        route,
         defaults: { dark: cfgDark, mode: cfgMode, view: cfgView },
       }),
     [
@@ -695,6 +712,8 @@ export default function App() {
       cfgMode,
       cfgView,
       groupBy,
+      trace,
+      route,
     ],
   )
   useEffect(() => {
@@ -727,6 +746,7 @@ export default function App() {
       setView(saved.view)
       setGroupBy(saved.groupBy)
       setClientId(saved.clientId)
+      restoreTrace(saved)
       if (!saved.selId) {
         setSel(null)
         return
@@ -735,22 +755,23 @@ export default function App() {
       if (node) setSel(node.data)
       else pendingSelRef.current = saved.selId
     },
-    [clusterDefs, graph, cfgDark, cfgMode, cfgView],
+    [clusterDefs, graph, cfgDark, cfgMode, cfgView, restoreTrace],
   )
 
-  // Restore the URL's selected node once the graph is built.
+  // Restore the URL's selected node once the graph is built with the config's groups: before that,
+  // a card in one of them is still missing.
   const restoredSel = useRef(false)
   useEffect(() => {
-    if (restoredSel.current || !graph.nodes.length) return
+    if (restoredSel.current || !defaultsReady || !graph.nodes.length) return
     const id = initialString('sel', null)
     const node = id ? findSelNode(graph.nodes, id) : null
     if (node) {
       setSel(node.data)
-      // embeds open zoomed to the framed node
-      if (EMBED) setTimeout(() => frameNodes([node.id]), EMBED_FRAME_DELAY)
+      // embeds open zoomed to the framed node; a trace or route frames itself
+      if (EMBED && !trace && !route) setTimeout(() => frameNodes([node.id]), EMBED_FRAME_DELAY)
     }
     restoredSel.current = true
-  }, [graph])
+  }, [graph, defaultsReady])
 
   const health = useMemo(() => pipelineHealth(data, graph, { dataStaleDays }), [data, graph, dataStaleDays])
 
@@ -817,6 +838,10 @@ export default function App() {
 
   const onNodeClick = useCallback(
     (_, node) => {
+      if (routeFrom) {
+        if (node.type === 'card') pickRouteEnd(node.id)
+        return
+      }
       if (node.type !== 'region') {
         setSel(node.data)
         setBlockFocus(null)
@@ -837,7 +862,7 @@ export default function App() {
         },
       })
     },
-    [graph, config],
+    [graph, config, routeFrom, pickRouteEnd],
   )
   // Enter/Space on a focused card or region does what a click does.
   const onCanvasKeyDown = useCallback(
@@ -875,6 +900,11 @@ export default function App() {
       }),
     )
   }, [])
+  // Keyed on the cards, not the graph, so a rebuild that changes neither leaves the viewport alone.
+  const tracedKey = tracedLit?.ln.size > 1 ? [...tracedLit.ln].join('\n') : ''
+  useEffect(() => {
+    if (tracedKey) frameNodes(tracedKey.split('\n'))
+  }, [tracedKey, frameNodes])
   // The Details panel narrows the canvas and can cover the card just selected: pan it back into view.
   useEffect(() => {
     if (!selId) return
@@ -985,12 +1015,17 @@ export default function App() {
   const onPaneClick = useCallback(() => {
     setBlockFocus(null)
     setSel(null)
-  }, [])
+    clearTrace()
+  }, [clearTrace])
   // Clicking an edge spotlights its two endpoints.
-  const onEdgeClick = useCallback((_, edge) => {
-    setBlockFocus(new Set([edge.source, edge.target]))
-    setSel(null)
-  }, [])
+  const onEdgeClick = useCallback(
+    (_, edge) => {
+      if (routeFrom) return
+      setBlockFocus(new Set([edge.source, edge.target]))
+      setSel(null)
+    },
+    [routeFrom],
+  )
   // Admin only. The menu items are built at render time so they reflect the current target.
   const onNodeContextMenu = useCallback(
     (event, node) => {
@@ -1057,6 +1092,7 @@ export default function App() {
       autoArrange,
       resetLayout,
     })
+  const titleOf = (key) => singleLineTitle(findSelNode(graph.nodes, key)?.data.title ?? key)
   const clientTitle = () => {
     const repo = data.repos?.find((r) => r.folder === clientId)
     return repo?.inventory?.name || repo?.displayName || clientId
@@ -1295,6 +1331,7 @@ export default function App() {
             {admin && (layoutDirty || modeLayoutCount > 0) ? (
               <LayoutPill layoutDirty={layoutDirty} autoArrange={autoArrange} openAdmin={openAdmin} />
             ) : null}
+            <TraceBar tracing={tracing} selId={selId} titleOf={titleOf} />
             {EMBED ? null : (
               <Legend
                 kinds={kindsPresent}

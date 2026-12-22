@@ -31,3 +31,44 @@
     transition: none;
   }
 }
+
+/* Trace / Route bar: floats top-centre over the map while a card is selected or a route is shown. */
+.trace-bar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  padding: 5px 6px 5px 14px;
+  border: 1px solid var(--panel-bd);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 6px 22px rgba(20, 30, 60, 0.18);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.trace-label {
+  color: var(--brand-ink);
+  font-weight: 600;
+}
+.trace-note {
+  color: var(--muted);
+}
+.trace-bar .btn {
+  padding: 4px 11px;
+  border-color: var(--bd);
+  background: var(--chip);
+  color: var(--ink);
+}
+@media (max-width: 640px) {
+  .trace-bar {
+    flex-wrap: wrap;
+    border-radius: 14px;
+    white-space: normal;
+  }
+}
