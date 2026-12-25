@@ -12,9 +12,9 @@ in sync by hand, and the map can't quietly rot into fiction.
 This repo ships with a **synthetic demo estate** (the fictional *Meridian Labs*), so
 `npm run dev` shows a working map before you've configured anything.
 
-[![The demo map: four team lanes of components, with dependency, service and deployment edges](docs/images/demo-map.jpg)](https://nomadical.github.io/repo-atlas/)
+[![The demo map: four team lanes of components, with dependency, service and deployment edges](docs/images/demo-map.jpg)](https://repo-atlas.nomadic.al/)
 
-*The demo estate — [open it live](https://nomadical.github.io/repo-atlas/). Every card, edge and
+*The demo estate — [open it live](https://repo-atlas.nomadic.al/). Every card, edge and
 chip above was derived by the pipeline from the repos themselves; only the cluster names and colours
 are configuration.*
 
